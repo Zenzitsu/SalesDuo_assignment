@@ -1,59 +1,37 @@
-import { pool } from '../config/db.js';
+import { memoryStore } from '../config/db.js';
 
 /**
- * Lists all tracked products along with run counts and latest run metadata.
+ * Lists all tracked products along with run counts and latest run metadata from memory.
  * @returns {Promise<Array<object>>}
  */
 export async function listProductsWithStats() {
-  const [rows] = await pool.query(
-    `SELECT
-       p.id,
-       p.asin,
-       p.marketplace,
-       p.created_at AS createdAt,
-       p.updated_at AS updatedAt,
-       COUNT(r.id) AS runCount,
-       MAX(r.version) AS latestVersion,
-       MAX(r.created_at) AS lastRunAt,
-       (
-         SELECT r2.id
-         FROM optimization_runs r2
-         WHERE r2.product_id = p.id
-         ORDER BY r2.version DESC
-         LIMIT 1
-       ) AS latestRunId,
-       (
-         SELECT r2.optimized_title
-         FROM optimization_runs r2
-         WHERE r2.product_id = p.id
-         ORDER BY r2.version DESC
-         LIMIT 1
-       ) AS latestTitle,
-       (
-         SELECT r2.fetch_source
-         FROM optimization_runs r2
-         WHERE r2.product_id = p.id
-         ORDER BY r2.version DESC
-         LIMIT 1
-       ) AS latestFetchSource
-     FROM products p
-     LEFT JOIN optimization_runs r ON r.product_id = p.id
-     GROUP BY p.id
-     HAVING runCount > 0
-     ORDER BY lastRunAt DESC, p.id DESC`
-  );
+  const results = [];
 
-  return rows.map((row) => ({
-    id: row.id,
-    asin: row.asin,
-    marketplace: row.marketplace,
-    runCount: Number(row.runCount),
-    latestVersion: row.latestVersion ? Number(row.latestVersion) : 0,
-    lastRunAt: row.lastRunAt,
-    latestRunId: row.latestRunId,
-    latestTitle: row.latestTitle,
-    latestFetchSource: row.latestFetchSource,
-    createdAt: row.createdAt,
-    updatedAt: row.updatedAt,
-  }));
+  for (const product of memoryStore.products) {
+    const productRuns = memoryStore.runs
+      .filter((r) => r.productId === product.id)
+      .sort((a, b) => b.version - a.version);
+
+    if (productRuns.length === 0) continue;
+
+    const latest = productRuns[0];
+    results.push({
+      id: product.id,
+      asin: product.asin,
+      marketplace: product.marketplace,
+      runCount: productRuns.length,
+      latestVersion: latest.version,
+      lastRunAt: latest.createdAt,
+      latestRunId: latest.id,
+      latestTitle: latest.optimized.title,
+      latestFetchSource: latest.fetchSource,
+      createdAt: product.createdAt,
+      updatedAt: product.updatedAt,
+    });
+  }
+
+  return results.sort((a, b) => {
+    const timeDiff = new Date(b.lastRunAt).getTime() - new Date(a.lastRunAt).getTime();
+    return timeDiff !== 0 ? timeDiff : b.id - a.id;
+  });
 }

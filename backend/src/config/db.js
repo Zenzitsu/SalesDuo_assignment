@@ -1,23 +1,16 @@
-import mysql from 'mysql2/promise';
-import { env } from './env.js';
-
-export const pool = mysql.createPool({
-  host: env.DB_HOST,
-  port: env.DB_PORT,
-  user: env.DB_USER,
-  password: env.DB_PASSWORD,
-  database: env.DB_NAME,
-  waitForConnections: true,
-  connectionLimit: 10,
-  queueLimit: 0,
-  namedPlaceholders: false,
-});
-
 /**
- * Verifies database connectivity for /api/health.
- * @returns {Promise<boolean>}
+ * In-memory prototype storage replacing MySQL for products and versioned optimization runs.
+ * Data persists for the lifetime of the Node.js process.
  */
-export async function checkDbHealth() {
-  const [rows] = await pool.query('SELECT 1 AS ok');
-  return Array.isArray(rows) && rows.length > 0;
+export const memoryStore = {
+  nextProductId: 1,
+  nextRunId: 1,
+  /** @type {Array<{ id: number, asin: string, marketplace: string, createdAt: string, updatedAt: string }>} */
+  products: [],
+  /** @type {Array<object>} */
+  runs: [],
+};
+
+export async function checkStorageHealth() {
+  return true;
 }

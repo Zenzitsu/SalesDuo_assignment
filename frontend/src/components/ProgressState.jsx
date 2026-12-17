@@ -10,7 +10,7 @@ export function ProgressState() {
       <ol className={styles.progressSteps}>
         <li>Fetching product details from Amazon (with fallback if blocked)</li>
         <li>Generating compliant title, highlights, bullets, description &amp; keywords via Groq</li>
-        <li>Validating policy rules and saving a versioned run in MySQL</li>
+        <li>Validating policy rules and saving a versioned run in backend memory</li>
       </ol>
     </div>
   );
